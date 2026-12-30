@@ -70,11 +70,13 @@ dialog{width:min(420px,calc(100vw - 32px));border:0;border-radius:28px;padding:2
 #sd .hd{min-height:44px}.fd{display:inline-block;width:10px;height:10px;margin-inline:12px 6px;border:solid #43302b;border-width:0 3px 3px 0;border-radius:2px;transform:translateY(-3px) rotate(45deg)}.open .fd{transform:translateY(2px) rotate(225deg)}#sd:not(.open){padding-bottom:12px}#sd:not(.open) .bd{display:none}#ss{padding-block:8px}
 #sts{width:100vw;max-width:none;height:100dvh;border-radius:0;margin:0}.sh{padding-inline:14px}.sb{padding-inline:12px}.wk{gap:2px}.tt h2{font-size:21px}}
 @media(max-width:374px){.tt h2{font-size:18px}.tt small{font-size:15px}.sh>div{gap:4px}.nv{width:44px;height:44px}}
+.fmc{display:grid;gap:8px;margin-top:12px;padding:14px 18px 16px;border-radius:24px;background:#fff;color:#43302b;box-shadow:inset 0 0 0 2.5px #43302b}.fmh small{font-size:15px}.fmb{overflow-wrap:anywhere;white-space:pre-wrap}.fmc .fmb{font-size:21px;line-height:1.35}.fma{display:flex;flex-wrap:wrap;gap:8px}.fma .btn{display:inline-flex;gap:7px;align-items:center;background:#ff8fb3;color:#43302b;box-shadow:inset 0 0 0 2.5px #43302b}.fma .btn.q{background:#fff}.fmt{width:22px;height:22px;flex:none}
+.fml{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px;max-height:46dvh;overflow:auto}.fml li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:10px 12px 10px 16px;border-radius:20px;background:var(--soft)}.fml li p{margin:0}.fml small{grid-area:2/1;color:var(--mute);font-size:15px}#dlg .fml .btn{width:auto;margin:0;grid-area:1/2/3/3;display:inline-flex;gap:5px;align-items:center;padding:6px 14px}.fml .fm0{display:block}
 </style>
 </head>
 <body>
 <header class="pad"><div class="top"><h1>할 일</h1><p id="day"></p><a id="tmo" data-tmo aria-label="시간 관리 앱 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="9" fill="#fff" stroke="#43302b" stroke-width="2.4"/><path d="M5 4 2.500 6.500M19 4l2.500 2.500M12 8v5l3.500 2" fill="none" stroke="#43302b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>시간<i> 관리</i></span></a><button id="me" data-me aria-haspopup="dialog">로그인</button></div>
-<form id="add"><input id="ni" maxlength="200" placeholder="할 일을 적으세요" aria-label="새 할 일" autocomplete="off" enterkeyhint="done"><button class="btn">추가</button><div class="dd" id="dn" role="group" aria-label="날짜"></div></form><div id="note"></div></header>
+<form id="add"><input id="ni" maxlength="200" placeholder="할 일을 적으세요" aria-label="새 할 일" autocomplete="off" enterkeyhint="done"><button class="btn">추가</button><div class="dd" id="dn" role="group" aria-label="날짜"></div></form><div id="note"></div><div id="fam" role="status"></div></header>
 <main id="view" class="pad"></main>
 <footer class="pad" id="sync" role="status"></footer>
 <div id="toast" role="status" hidden></div>
@@ -170,6 +172,48 @@ const TODO=(()=>{
   const GO='jaturi-go',went=()=>{const g=rd(GO);rm(GO);return g&&Date.now()-g.t<15000&&accts().includes(g.u)?g.u:''},app=(k,f)=>location.protocol==='file:'?f:'../'+(/\/jaturi-/.test(location.pathname)?'jaturi-':'')+k+'/';
   /* hook: 시간 관리 앱이 계획(id가 plan.으로 시작하는 줄)을 맞추는 자리 */
   return {req:call,kick,why,hook:h=>hs.push(h),leave:u=>wr(GO,{u,t:Date.now()}),went,app,MAX,LN,norm,accts,name,named,byName,setName,cur,pick,use,list,past,edit,sync,login,logout,st,start,has:(id,u=me)=>!!load(u).m[id],ready:u=>st(u).ready}})();
+/* ---------- 가족 메시지: 부모가 보내고 아이가 받는다. 할 일 앱, 시간 관리 앱, 아빠 앱이 함께 쓴다 ----------
+   서버의 family(명단), cheers(메시지), progress(오늘 끝낸 공부 개수와 나무 레벨)를 쓴다. 누가 무엇을 볼 수 있는지는 서버의 접근 규칙이 정한다.
+   서버에 이 표가 없거나 명단에 없는 계정이면 조용히 쉰다. q는 아직 서버에 못 알린 읽음과 하트 */
+const FAM=(()=>{
+  const P='/rest/v1/',KEY='jaturi-fam:',off={},seen={},err={};let get=()=>'',op={},pend=null;
+  const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const rd=u=>{try{return (u&&JSON.parse(localStorage.getItem(KEY+u)))||{}}catch(e){return {}}},wr=(u,v)=>{try{localStorage.setItem(KEY+u,JSON.stringify(v))}catch(e){}};
+  const id=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')};
+  const me=(u=get())=>u?rd(u).me||null:null,fam=(r,u=get())=>(rd(u).all||[]).filter(x=>x.role===r),nm=(i,u=get())=>rd(u).all?.find(x=>x.user_id===i)?.name||'가족';
+  const list=(u=get())=>{const s=rd(u);return (s.l||[]).map(x=>({...x,...s.q?.[x.id]}))},unread=(u=get())=>list(u).filter(x=>x.to_id===u&&!x.read_at).reverse();
+  const kid=()=>me()?.role==='child';
+  function tell(){try{const e=document.getElementById('fam');if(e){const h=card();if(e.dataset.h!==h){const f=e.contains(document.activeElement);e.dataset.h=h;e.innerHTML=h;if(f)e.querySelector('button')?.focus({preventScroll:true})}}const l=document.getElementById('fml');if(l)l.innerHTML=rows();op.cb?.()}catch(e){console.error(e)}}
+  async function go(){
+    const u=get(),a=u?TODO.st(u):null;if(!a?.in||a.lost||off[u]>Date.now())return;const R=(p,o)=>TODO.req(u,P+p,o),live=()=>TODO.st(u).in;
+    try{
+      if(!rd(u).me||!(seen[u]>Date.now()-6e5)){const f=await R('family?select=user_id,name,role&order=seq,name');if(!live())return;const m=f.find(x=>x.user_id===u);seen[u]=Date.now();
+        if(!m){wr(u,{});off[u]=Date.now()+6e5;err[u]='none';return tell()}wr(u,{...rd(u),me:{name:m.name,role:m.role},all:f})}
+      for(const [i,v] of Object.entries(rd(u).q||{})){await R('cheers?id=eq.'+i,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(v)});if(!live())return;const z=rd(u);if(JSON.stringify(z.q?.[i])===JSON.stringify(v)){z.l=(z.l||[]).map(x=>x.id===i?{...x,...v}:x);delete z.q[i];wr(u,z)}}
+      const l=await R('cheers?select=id,from_id,to_id,body,made_at,read_at,heart&order=made_at.desc&limit=100');if(!live())return;wr(u,{...rd(u),l});
+      if(me(u)?.role==='parent'){const p=await R('progress?select=user_id,day,done,level,stage');if(!live())return;wr(u,{...rd(u),p})}
+      else if(op.pg){const d=op.pg(u),j=JSON.stringify(d);if(d&&j!==rd(u).pg){await R('progress?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:u,...d})});if(!live())return;wr(u,{...rd(u),pg:j})}}
+      err[u]=''}
+    catch(e){if(e.st===404){off[u]=Date.now()+6e5;err[u]='table'}else err[u]=e.lost?'':TODO.why(e)}
+    tell()}
+  function mark(i,v){const u=get(),x=list(u).find(x=>x.id===i);if(!x)return tell();const z=rd(u);(z.q??={})[i]={read_at:x.read_at||new Date().toISOString(),heart:!!v};wr(u,z);tell();TODO.kick(100)}
+  /* 보내기. 답을 못 받아 다시 보낼 때는 같은 번호를 써서 두 번 가지 않게 한다 */
+  async function send(tos,body){
+    const u=get(),k=u+tos.join()+body;if(pend?.k!==k)pend={k,ids:tos.map(id)};const r=tos.map((t,i)=>({id:pend.ids[i],from_id:u,to_id:t,body}));
+    try{await TODO.req(u,P+'cheers',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(r)})}catch(e){if(e.st!==409)return {m:e.lost?'로그인이 풀렸습니다. 다시 로그인해 주세요.':e.st===403||e.st===401?'서버가 받지 않았습니다. 가족 명단을 확인해 주세요.':TODO.why(e)}}
+    pend=null;const z=rd(u),at=new Date().toISOString();z.l=[...r.map(x=>({...x,made_at:at,read_at:null,heart:false})),...(z.l||[])];wr(u,z);tell();TODO.kick(400);return {m:'',ids:r.map(x=>x.id)}}
+  async function del(ids){const u=get();try{await TODO.req(u,P+'cheers?id=in.('+ids.join()+')',{method:'DELETE'})}catch(e){return e.lost?'로그인이 풀렸습니다. 다시 로그인해 주세요.':TODO.why(e)}const z=rd(u);z.l=(z.l||[]).filter(x=>!ids.includes(x.id));wr(u,z);tell();return ''}
+  const when=t=>{const d=new Date(t),g=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5);return (g===0?'오늘':g===1?'어제':(d.getMonth()+1)+'월 '+d.getDate()+'일')+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+  const HT='<svg class="fmt" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C5 15.500 2.500 12 2.500 8.500a4.700 4.700 0 0 1 9.500-1.500 4.700 4.700 0 0 1 9.500 1.500c0 3.500-2.500 7-9.500 12Z" fill="#ff6f9c" stroke="#43302b" stroke-width="2" stroke-linejoin="round"/></svg>';
+  function card(){const l=kid()?unread():[],x=l[0];return x?`<div class="fmc"><p class="fmh"><b>${E(nm(x.from_id))}의 메시지</b> <small>${when(x.made_at)}${l.length>1?`, 새 메시지 ${l.length}개`:''}</small></p><p class="fmb">${E(x.body)}</p><div class="fma"><button class="btn" data-fam="heart|${x.id}">${HT}하트 보내기</button><button class="btn q" data-fam="ok|${x.id}">확인</button></div></div>`:''}
+  const rows=()=>list().filter(x=>x.to_id===get()).map(x=>`<li><p class="fmb">${E(x.body)}</p><small>${E(nm(x.from_id))}, ${when(x.made_at)}</small><button class="btn q" data-fam="${x.heart?'no':'heart'}|${x.id}" aria-pressed="${!!x.heart}">${x.heart?HT+'보냄':'하트'}</button></li>`).join('')||'<li class="fm0">아직 받은 메시지가 없습니다.</li>';
+  const hist=()=>{const p=fam('parent').map(x=>x.name).join(', ')||'부모님';return `<h2 id="dh">받은 메시지</h2><p>${E(p)}에게는 오늘 끝낸 공부 개수와 나무 레벨, 메시지를 읽었는지만 보입니다. 일기, 메모, 계획 내용은 보이지 않습니다.</p><ul class="fml" id="fml">${rows()}</ul>`};
+  const btn=()=>kid()?'<button class="btn q" id="fmy" data-fmh>받은 메시지</button>':'';
+  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-fam],[data-fmh]');if(!b)return;if('fmh' in b.dataset)return op.open?.(hist());const [k,i]=b.dataset.fam.split('|'),was=!!b.closest('#fam');mark(i,k==='heart');if(was&&!unread().length)op.say?.((k==='heart'?'하트를 보냈습니다. ':'')+'받은 메시지는 '+op.at+'에서 다시 볼 수 있습니다.')});
+  /* o: {get 보고 있는 계정, cb 바뀌면 부를 것, pg 진도, open 창 열기, say 알림, at 지난 메시지가 있는 곳} */
+  function start(o){op=o;get=o.get;try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY)&&!TODO.accts().includes(k.slice(KEY.length)))localStorage.removeItem(k)}catch(e){}
+    addEventListener('storage',e=>{if(e.key?.startsWith(KEY))tell()});TODO.hook({go,dirty:()=>Object.keys(rd(get()).q||{}).length>0});tell()}
+  return {start,tell,go,me,fam,nm,list,unread,send,del,mark,when,btn,HT,prog:(i,u=get())=>rd(u).p?.find(x=>x.user_id===i),err:(u=get())=>err[u]||'',retry:()=>{const u=get();off[u]=seen[u]=0;return TODO.sync()},forget:u=>{try{localStorage.removeItem(KEY+u)}catch(e){}}}})();
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),WD='일월화수목금토';
 const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let ed='',held=new Set(),ht=0,un=null,tt=0,sig='',open=false;const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
@@ -210,7 +254,7 @@ function stats(){
 <div class="sb" id="stl"><div class="wk">${[...'월화수목금토일'].map(x=>`<span>${x}</span>`).join('')}${w?'':'<i></i>'.repeat((a.getDay()+6)%7)}${days.map(d=>{const i=iso(d),g=D[i],n=g?.k.length||0;return `<button data-sd="${i}" class="${i===t?'now':''}" ${g?'':'disabled'} aria-label="${full(d)}, ${n}개 끝냄, ${g?.l.length||0}개 남음"><i class="fl ${n?'':g?'w':'z'}" style="font-style:normal">${n||''}</i>${d.getDate()}</button>`}).join('')}</div>
 ${days.map(d=>[iso(d),d]).filter(([i])=>D[i]).map(([i,d])=>`<div class="dy" id="g${i}"><h3>${full(d)}${i===t?', 오늘':''}</h3>${li(D[i].k,D[i].l)}</div>`).join('')}${rest.length?`<div class="dy"><h3>아직 남은 일</h3>${li([],rest,1)}</div>`:''}${k+l?'':`<p class="no">${so>0?'이때 하기로 한 일이 아직 없습니다.':'이때 끝낸 일이 없습니다.'}</p>`}</div>`;$('stl').scrollTop=top}
 const again=()=>{const a=document.activeElement?.id;stats();if(a)$(a)?.focus({preventScroll:true})};
-function head(l){$('stn').textContent=`이번 주 ${tally('w',0).k}개 끝냄`;if($('sts').open)again();const n=l.filter(x=>!x.k).length;document.title=n?`할 일 (${n})`:'할 일';sig=JSON.stringify(l)+day(0);stat()}function stat(){const s=TODO.st();$('me').textContent=s.in?s.name||'계정':'로그인';
+function head(l){$('stn').textContent=`이번 주 ${tally('w',0).k}개 끝냄`;if($('sts').open)again();const n=l.filter(x=>!x.k).length;document.title=n?`할 일 (${n})`:'할 일';sig=JSON.stringify(l)+day(0);stat()}function stat(){FAM.tell();const s=TODO.st();$('me').textContent=s.in?s.name||'계정':'로그인';
   $('note').innerHTML=s.lost?'<div class="note"><p>로그인이 풀렸습니다. 적은 내용은 이 기기에 남아 있고, 다시 로그인하면 이어서 맞춥니다.</p><button class="btn" data-lg="again">다시 로그인</button></div>':!s.in?'<div class="note"><p>로그인하면 시간 관리 앱의 메모와 다른 기기에서도 같은 목록이 보입니다.</p><button class="btn" data-lg>로그인</button></div>':s.ready&&!s.name?'<div class="note"><p>계정 이름을 정하면 시간 관리 앱에서 이름이 같은 사용자의 메모와 이어집니다.</p><button class="btn" data-nm>이름 정하기</button></div>':'';
   $('sync').textContent=!s.in||s.lost?'지금은 이 기기에만 저장됩니다.':s.err?s.err+' 적은 내용은 이 기기에 저장되어 있습니다.':s.left||!s.ready?'계정에 저장하고 있습니다.':'계정에 저장됨.'+(s.name?` 시간 관리 앱의 '${s.name}' 사용자 메모와 이어집니다.`:'')}
 /* 다른 창이나 서버에서 바뀌면 다시 그린다. 고치는 중에는 칸을 건드리지 않는다 */
@@ -221,11 +265,11 @@ function toast(m,u){un=u||null;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'
 function save(){const i=ed,n=$('en')?.value.trim(),d=$('ee')?.value||'',x=TODO.list().find(x=>x.id===i);ed='';if(x&&(n&&n!==x.n||d!==x.d))put(p=>p(i,{n:n||x.n,d}));return i}
 const show=h=>{$('dlg').innerHTML=h+'<button class="btn q" data-x>닫기</button>';if(!$('dlg').open)$('dlg').showModal()};
 function who(m){const s=TODO.st();if(!s.in)return logF();
-  show(`<h2 id="dh">계정</h2><div class="ppl">${TODO.accts().map(u=>{const a=TODO.st(u);return `<button data-ac="${u}" aria-pressed="${u===who.c}">${esc(a.name||'이름 없음')}<small>${esc(a.email)}${a.lost?', 다시 로그인 필요':''}</small></button>`}).join('')}</div><p>${m||'로그아웃하면 이 기기에서만 목록이 사라지고, 계정의 목록은 그대로 남습니다.'}</p>${m?'':'<button class="btn q" data-nm>이 계정 이름 바꾸기</button><button class="btn q" data-lg>다른 계정 로그인</button>'}<button class="btn q" data-out="${m?1:''}">${esc(s.name||s.email)} ${m?'그래도 로그아웃':'로그아웃'}</button>`)}
+  show(`<h2 id="dh">계정</h2><div class="ppl">${TODO.accts().map(u=>{const a=TODO.st(u);return `<button data-ac="${u}" aria-pressed="${u===who.c}">${esc(a.name||'이름 없음')}<small>${esc(a.email)}${a.lost?', 다시 로그인 필요':''}</small></button>`}).join('')}</div><p>${m||'로그아웃하면 이 기기에서만 목록이 사라지고, 계정의 목록은 그대로 남습니다.'}</p>${m?'':FAM.btn()+'<button class="btn q" data-nm>이 계정 이름 바꾸기</button><button class="btn q" data-lg>다른 계정 로그인</button>'}<button class="btn q" data-out="${m?1:''}">${esc(s.name||s.email)} ${m?'그래도 로그아웃':'로그아웃'}</button>`)}
 function logF(mail){show(`<h2 id="dh">로그인</h2><p>Supabase에서 만든 이메일과 비밀번호를 적으세요. 가족은 각자 자기 계정으로 로그인합니다.</p><form id="lf"><label>이메일<input id="lm" type="email" required autocomplete="username" value="${esc(mail||'')}"></label><label>비밀번호<input id="lp" type="password" required autocomplete="current-password"></label><p id="le" class="warn" role="alert"></p><button class="btn" id="lb">로그인</button></form>`);$(mail?'lp':'lm').focus()}
 /* 같은 컴퓨터의 시간 관리 앱에 있는 사용자 이름을 권한다 */
 function names(){let k=[];try{k=Object.keys(localStorage).filter(x=>x.startsWith('jaturi-time-v1:')).map(x=>JSON.parse(localStorage.getItem(x))?.S?.name)}catch(e){}return [...new Set(k.map(TODO.norm))].filter(x=>x&&!TODO.accts().some(u=>TODO.name(u)===x))}
-function nameF(){const l=names();show(`<h2 id="dh">계정 이름</h2><p>시간 관리 앱의 사용자 이름과 똑같이 적으세요. 이름이 같아야 메모가 이어집니다.</p><form id="nf"><label>이름<input id="nn" maxlength="20" required autocomplete="off" value="${esc(TODO.st().name)}"></label>${l.length?`<div class="chips" aria-label="시간 관리 앱의 사용자">${l.map(x=>`<button type="button" data-pn="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}<p id="ne" class="warn" role="alert"></p><button class="btn">저장</button></form>`);$('nn').focus()}
+function nameF(){const l=names();show(`<h2 id="dh">계정 이름</h2><p>시간 관리 앱의 사용자 이름과 똑같이 적으세요. 이름이 같아야 메모가 이어집니다.</p><form id="nf"><label>이름<input id="nn" maxlength="20" placeholder="예: 아들 또는 딸" required autocomplete="off" value="${esc(TODO.st().name)}"></label>${l.length?`<div class="chips" aria-label="시간 관리 앱의 사용자">${l.map(x=>`<button type="button" data-pn="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}<p id="ne" class="warn" role="alert"></p><button class="btn">저장</button></form>`);$('nn').focus()}
 document.addEventListener('submit',async e=>{e.preventDefault();const i=e.target.id;
   if(i==='add'){const n=$('ni').value.trim(),d=$('nd').value;if(!n)return $('ni').focus();if(TODO.list().length>=TODO.MAX)return toast('할 일은 '+TODO.MAX+'개까지 적을 수 있습니다. 끝낸 일을 지워 주세요.');
     const id=uid();if(ed)save();put(p=>p(id,{n,d}));$('ni').value='';setD('nd','');draw();$('ni').focus();$('t'+id)?.scrollIntoView({block:'nearest'})}
@@ -256,10 +300,10 @@ document.addEventListener('click',async e=>{if(e.target.matches('.cal input'))tr
   else if(q.pn){$('nn').value=q.pn;$('nn').focus()}
   else if(q.ac){if(ed)save();ed='';held.clear();TODO.pick(who.c=q.ac);$('dlg').close();draw()}
   else if('x' in q)$('dlg').close();
-  else if('out' in q){if(!q.out){b.disabled=true;await TODO.sync();if(TODO.st().left)return who('아직 계정에 올리지 못한 내용이 있습니다. 지금 로그아웃하면 그 내용은 사라집니다.')}ed='';held.clear();TODO.logout();TODO.pick(who.c=TODO.cur());$('dlg').close();draw()}});
+  else if('out' in q){if(!q.out){b.disabled=true;await TODO.sync();if(TODO.st().left)return who('아직 계정에 올리지 못한 내용이 있습니다. 지금 로그아웃하면 그 내용은 사라집니다.')}ed='';held.clear();FAM.forget(who.c);TODO.logout();TODO.pick(who.c=TODO.cur());$('dlg').close();draw()}});
 $('tmo').href=TODO.app('time','../시간관리앱/자투리 시간 관리.html');$('tmo').onclick=()=>TODO.leave(who.c);
 const came2=()=>{const u=TODO.went();if(u&&u!==who.c){TODO.pick(who.c=u);ed='';held.clear();return true}};addEventListener('pageshow',e=>{if(e.persisted&&came2())draw()});
-came2();TODO.use(who.c=TODO.cur());draw();TODO.start(came);
+came2();TODO.use(who.c=TODO.cur());draw();FAM.start({get:()=>who.c,open:show,say:toast,at:'계정 단추'});TODO.start(came);
 </script>
 <script>if('serviceWorker' in navigator){const w=navigator.serviceWorker,had=!!w.controller;let on=0;
 const go=()=>document.querySelector('dialog[open]')||/INPUT/.test(document.activeElement?.tagName)?setTimeout(go,2000):location.reload();
