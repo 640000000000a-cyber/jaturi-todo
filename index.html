@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>할 일</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="할 일">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#111,#f3f3f3);--mute:light-dark(#5c5c5c,#adadad);--soft:light-dark(#f1f1f1,#2a2a2a);--line:light-dark(#cfcfcf,#555);--red:light-dark(#c4122f,#ff8494);--a:light-dark(#ffe83b,#e8d02c);--b:light-dark(#9ad4ff,#7dbde9);--c:light-dark(#ffb3d1,#e998b8);--d:light-dark(#a5ecc0,#84cc9f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
+.pad{padding-left:max(clamp(16px,2.6vw,36px),env(safe-area-inset-left));padding-right:max(clamp(16px,2.6vw,36px),env(safe-area-inset-right))}
+h1,h2{font-family:"Black Han Sans","Malgun Gothic",sans-serif;font-weight:400;line-height:1.1;margin:0}h1{font-size:clamp(28px,3.4vw,40px)}h2{font-size:26px}p{margin:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid light-dark(#0a55d6,#8ab8ff);outline-offset:2px}
+input{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px;font-size:16px}
+@supports(-webkit-touch-callout:none){input[type=date]{-webkit-appearance:none;appearance:none;text-align:start}}
+.btn{min-height:44px;padding:8px 18px;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:700;white-space:nowrap}.btn.q{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px var(--line)}.btn:disabled{opacity:.55;cursor:default}
+header{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:18px}
+.top{display:flex;gap:6px 14px;align-items:center}.top p{margin-inline-end:auto;color:var(--mute);line-height:1.3}
+#me{min-height:44px;max-width:11em;padding:0 16px;border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:14px}#ni{min-height:58px;padding:10px 16px;border:2px solid var(--ink);border-radius:8px;font-size:19px}#add>.btn{border-radius:8px;padding-inline:26px;font-size:18px}
+.dd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.dd button{min-height:44px;padding:0 15px;border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:700}.dd [aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}.cal{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:700}.cal.on{background:var(--ink);color:var(--bg);box-shadow:none}.cal:focus-within{outline:3px solid light-dark(#0a55d6,#8ab8ff);outline-offset:2px}.cal input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;cursor:pointer}
+.note{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--soft);border-radius:8px;padding:12px 14px;margin-top:14px}.note p{flex:1 1 240px}
+/* 색면 네 개: 오늘, 다가오는 것, 언제든, 끝낸 것 */
+main{flex:1;display:grid;grid-template-columns:1.25fr 1fr 1fr .85fr;color:#111;color-scheme:light;--line:#1115;--bg:#fff;--ink:#111}
+main :focus-visible{outline-color:#111}
+section{padding:22px clamp(16px,1.8vw,28px) 34px}#sa{background:var(--a);padding-left:max(clamp(16px,2.6vw,36px),env(safe-area-inset-left))}#sb{background:var(--b)}#sc{background:var(--c)}#sd{background:var(--d);padding-right:max(clamp(16px,2.6vw,36px),env(safe-area-inset-right))}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:start}.hd b{font:400 26px/1.1 "Black Han Sans","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}
+ul{list-style:none;margin:12px 0 0;padding:0}li{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center;border-top:1.5px solid #1113}li:last-child{border-bottom:1.5px solid #1113}
+.t{text-align:start;min-height:56px;padding:10px 0;font-size:17px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}.t span{background:linear-gradient(currentColor,currentColor) no-repeat 0 56%/0 2px}.t small{display:block;font-size:14px;font-weight:400}.t small.r{font-weight:700;color:#a30d26}
+.ok .t{color:#111a}.ok .t span{background-size:100% 2px}#sd .t{font-weight:400;font-size:16px;min-height:48px;color:#111c}
+@media(prefers-reduced-motion:no-preference){.t,.t span{transition:background-size .25s ease-out,color .25s}.ck::after{transition:opacity .15s}}
+.ck{position:relative;width:44px;height:44px;display:grid;place-items:center;margin-inline-start:auto}.ck::before{content:"";justify-self:end;width:28px;height:28px;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 2px #111}.ck::after{content:"";position:absolute;left:26px;top:13px;width:8px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg);opacity:0}
+.ck[aria-pressed=true]::before{background:#111}.ck[aria-pressed=true]::after{opacity:1}
+li.ed{display:block;padding:14px;margin-block:8px;border:2px solid #111;border-radius:8px;background:#fff}li.ed+li{border-top:0}.ed form{display:grid;gap:10px}.ed .ac{display:flex;gap:8px}.ed .ac .btn:first-child{flex:1}
+.no{margin-top:14px;font-size:16px}#clr{margin-top:16px;--line:#111}.fd{display:none}
+footer{background:var(--bg);color:var(--mute);font-size:14px;padding-block:12px max(14px,env(safe-area-inset-bottom))}.warn{color:var(--red);font-weight:700}
+#toast{position:fixed;inset:auto 16px max(18px,env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:#111;color:#fff;border-radius:8px;padding:6px 8px 6px 16px;display:flex;gap:12px;align-items:center;min-height:52px;z-index:5;box-shadow:0 0 0 1.5px #fff}#toast[hidden]{display:none}#toast button{min-height:40px;padding:0 12px;font-weight:700;text-decoration:underline;white-space:nowrap}
+dialog{width:min(420px,calc(100vw - 32px));border:0;border-radius:12px;padding:22px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}dialog label{display:block;margin-top:14px;font-weight:700}dialog label input{margin-top:4px;font-weight:400}dialog .btn{width:100%;margin-top:12px;white-space:normal}dialog p{margin-top:8px;overflow-wrap:anywhere}
+.ppl{display:grid;gap:6px;margin-top:14px}.ppl button{min-height:52px;padding:6px 14px;border-radius:6px;background:var(--soft);text-align:start;font-weight:700;overflow-wrap:anywhere}.ppl small{display:block;font-weight:400;font-size:14px}.ppl [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:700}
+@media(max-width:1000px){main{grid-template-columns:1fr 1fr}#sc{padding-left:max(clamp(16px,2.6vw,36px),env(safe-area-inset-left))}#sb{padding-right:max(clamp(16px,2.6vw,36px),env(safe-area-inset-right))}}
+/* 휴대폰: 위아래로 쌓고, 끝낸 것은 접어 둔다 */
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto 1fr}section{padding:16px max(16px,env(safe-area-inset-right)) 20px max(16px,env(safe-area-inset-left))!important}h2,.hd b{font-size:23px}header{padding-bottom:14px}#ni{min-height:52px;font-size:17px;padding-inline:12px}#add{gap:8px;margin-top:12px}#add>.btn{padding-inline:18px;font-size:16px}.dd button,.cal{padding:0 13px}
+#sd .hd{min-height:44px;align-items:center}.fd{display:inline-block;width:9px;height:9px;margin-inline-start:10px;border:solid #111;border-width:0 2.5px 2.5px 0;transform:translateY(-4px) rotate(45deg)}.open .fd{transform:rotate(225deg)}#sd:not(.open) .bd{display:none}}
+</style>
+</head>
+<body>
+<header class="pad"><div class="top"><h1>할 일</h1><p id="day"></p><button id="me" data-me aria-haspopup="dialog">로그인</button></div>
+<form id="add"><input id="ni" maxlength="200" placeholder="할 일을 적으세요" aria-label="새 할 일" autocomplete="off" enterkeyhint="done"><button class="btn">추가</button><div class="dd" id="dn" role="group" aria-label="날짜"></div></form><div id="note"></div></header>
+<main id="view"></main>
+<footer class="pad" id="sync" role="status"></footer>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dh"></dialog>
+<script>
+/* ---------- 할 일 목록: 할 일 앱과 시간 관리 앱의 메모가 함께 쓰는 부분 ----------
+   계정(가족)마다 따로 둔다. 기기에 먼저 저장하고(jaturi-todo-v1:<계정>), 로그인되어 있으면 서버와 맞춘다. 같은 항목은 나중에 고친 쪽이 남는다.
+   항목: n 글, k 끝냄, d 날짜, o 순서, x 지움, at 고친 시각, y 아직 서버에 안 올림. '_name' 항목은 계정 이름이다
+   아래 키는 공개용이다. 서버의 접근 규칙이 로그인한 본인의 목록만 내준다 */
+const TODO=(()=>{
+  const U='https://xjgkhrxdoixmqnzfphdu.supabase.co',K='sb_publishable__VzpPD2b6GAcS_HNT3kDEg_Wgc7ASi9';
+  const DB='jaturi-todo-v1:',AU='jaturi-todo-auth:',CUR='jaturi-todo-cur',LN='jaturi-todo-link',NM='_name',MAX=500,fs=[],errs={};
+  let busy=null,again=false,tm=0,act=Date.now(),n=0,me='',runs=0;
+  const rd=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},rm=k=>{try{localStorage.removeItem(k)}catch(e){}};
+  const load=u=>{const s=rd(DB+u);return s&&s.m&&typeof s.m==='object'?s:{s:0,m:{}}},au=u=>{const a=u?rd(AU+u):null;return a?.uid===u&&u?a:null};
+  const accts=()=>{let k=[];try{k=Object.keys(localStorage)}catch(e){}return k.filter(x=>x.startsWith(AU)).map(x=>x.slice(AU.length)).filter(au).sort((a,b)=>(au(a).on||0)-(au(b).on||0))};
+  const norm=s=>String(s??'').normalize('NFC').replace(/\s+/g,' ').trim(),name=u=>norm(load(u).m[NM]?.n);
+  /* 이름이 같은 계정. 둘 이상이면 누구 것인지 모르므로 잇지 않는다 */
+  const named=s=>norm(s)?accts().filter(u=>load(u).s&&name(u)===norm(s)):[],byName=s=>{const l=named(s);return l.length===1?l[0]:''};
+  const cur=()=>{const l=accts(),c=rd(CUR);return l.includes(c)?c:l[0]||''};
+  const item=v=>({n:String(v?.n??'').trim().slice(0,200),k:v?.k?1:0,d:/^\d{4}-\d\d-\d\d$/.test(v?.d)?v.d:'',o:+v?.o||0});
+  const list=(u=me)=>Object.entries(load(u).m).filter(([id,v])=>id!==NM&&!v.x&&v.n).map(([id,v])=>({id,n:v.n,k:v.k?1:0,d:v.d||'',o:v.o||0})).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
+  const tell=()=>fs.forEach(f=>{try{f()}catch(e){console.error(e)}});
+  /* 고치기: f 안에서 put(id,{바꿀 값})을 부른다. 지울 때는 {x:1}, 되살릴 때는 {x:0} */
+  function edit(f,u=me){
+    const s=load(u);let hi=0,c=0;for(const k in s.m)hi=Math.max(hi,s.m[k].o||0);
+    f((id,p)=>{const o=s.m[id];hi=Math.max(hi+1,Date.now());s.m[id]={n:'',k:0,d:'',o:hi,...o,...p,at:Math.max(Date.now(),(o?.at||0)+1),y:1};c++});
+    if(!c)return true;const ok=wr(DB+u,s);kick(600);return ok}
+  const setName=(u,s)=>edit(p=>p(NM,{n:norm(s).slice(0,20),x:0}),u);
+  function kick(ms){clearTimeout(tm);tm=setTimeout(sync,ms)}
+  async function api(p,o={},t){
+    const r=await fetch(U+p,{...o,cache:'no-store',signal:AbortSignal.timeout(15000),headers:{apikey:K,...(t?{Authorization:'Bearer '+t}:{}),...(o.body?{'Content-Type':'application/json'}:{}),...o.headers}}),x=await r.text();
+    let j=null;try{j=x?JSON.parse(x):null}catch(e){}
+    if(!r.ok)throw Object.assign(Error(j?.msg||j?.message||'서버 응답 '+r.status),{st:r.status,code:String(j?.error_code||j?.code||'')});
+    return j}
+  const keep=(j,o)=>wr(AU+j.user.id,{uid:j.user.id,email:j.user.email||'',t:j.access_token,r:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000,on:o?.on||Date.now(),gc:o?.gc}),LOST=()=>Object.assign(Error(),{lost:1});
+  async function token(u,force){
+    const a=au(u);if(!a||a.lost)throw LOST();if(!force&&a.exp-6e4>Date.now())return a.t;
+    try{const j=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:a.r})});if(au(u)?.r!==a.r||j.user.id!==u)throw LOST();keep(j,a);return j.access_token}
+    catch(e){if([400,401,403,404].includes(e.st)){const b=au(u);if(b&&b.r!==a.r&&!b.lost)return b.t;if(b)wr(AU+u,{...b,lost:1});throw LOST()}throw e}}
+  async function call(u,p,o){try{return await api(p,o,await token(u))}catch(e){if(e.st!==401)throw e;return api(p,o,await token(u,1))}}
+  /* 두 창이 동시에 맞추지 않게 한다 */
+  async function lock(f){let ran=0;if(!navigator.locks)return f();try{return await navigator.locks.request('jaturi-todo',()=>{ran=1;return f()})}catch(e){if(ran)throw e;return f()}}
+  async function one(u){
+    if(!au(u)||au(u).lost)return;const T='/rest/v1/todos',rows=[];
+    for(;;){const r=await call(u,`${T}?select=id,data,deleted,updated_at&order=id&limit=1000&offset=${rows.length}`);rows.push(...r);if(r.length<1000)break}
+    if(!au(u))return;
+    const s=load(u),old=JSON.stringify(s),seen=new Set();
+    for(const r of rows){if(!/^[\w-]{1,40}$/.test(r?.id))continue;seen.add(r.id);const o=s.m[r.id],at=+r.updated_at||0;if(!o||at>=o.at)s.m[r.id]={...item(r.data),x:r.deleted?1:0,at}}
+    for(const k in s.m)if(!seen.has(k)&&!s.m[k].y)delete s.m[k];
+    s.s=1;if(JSON.stringify(s)!==old){wr(DB+u,s);tell()}
+    const up=Object.entries(s.m).filter(([,v])=>v.y);
+    if(up.length){
+      await call(u,T+'?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(up.map(([id,v])=>({user_id:u,id,data:item(v),deleted:!!v.x,updated_at:v.at})))});
+      if(!au(u))return;const z=load(u);for(const [id,v] of up)if(z.m[id]?.at===v.at)delete z.m[id].y;wr(DB+u,z)}
+    /* 지운 지 90일이 넘은 흔적은 하루에 한 번 치운다 */
+    const d=Math.floor(Date.now()/864e5);if(au(u)?.gc!==d&&rows.some(r=>r.deleted&&+r.updated_at<Date.now()-7776e6)){await call(u,`${T}?deleted=eq.true&updated_at=lt.${Date.now()-7776e6}`,{method:'DELETE'});const c=au(u);if(c)wr(AU+u,{...c,gc:d})}}
+  /* 보고 있는 계정과 아직 못 올린 계정을 맞춘다. 가끔은 이름이 바뀌었는지 보려고 모든 계정을 맞춘다 */
+  async function once(){const all=runs++%4===0||!me;for(const u of accts())if(all||u===me||left(u)||!load(u).s)try{await one(u);errs[u]=''}catch(e){errs[u]=why(e)}}
+  const why=e=>e.lost?'':e.st===429?'요청이 잠시 막혔습니다. 조금 뒤 다시 맞춥니다.':e.st===401||e.st===403?'서버가 접근을 거절했습니다.':e.st&&e.st<500?'서버가 요청을 받지 않았습니다. ('+(e.code||e.st)+')':navigator.onLine===false?'인터넷이 끊겨 있습니다. 연결되면 다시 맞춥니다.':'서버에 연결하지 못했습니다. 잠시 뒤 다시 맞춥니다.';
+  function sync(){
+    clearTimeout(tm);if(busy){again=true;return busy}
+    busy=(async()=>{try{do{again=false;await lock(once)}while(again)}catch(e){console.error(e)}finally{busy=null;tell()}})();return busy}
+  /* 로그인. adopt: 로그인하기 전에 이 기기에 적어 둔 것을 그 계정으로 옮긴다. 돌려주는 값: {m 알릴 말, uid} */
+  async function login(email,pw,adopt){
+    let j;try{j=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:email.trim(),password:pw})})}
+    catch(e){return {m:e.code==='invalid_credentials'?'이메일이나 비밀번호가 맞지 않습니다.':e.code==='email_not_confirmed'?'이 계정은 이메일 확인이 끝나지 않았습니다. 받은 메일의 링크를 누르거나 Supabase에서 확인 처리해 주세요.':why(e)}}
+    const u=j?.user?.id;if(!u)return {m:'서버가 로그인을 받지 않았습니다.'};
+    const s=load(u),l=adopt?load(''):null;if(l)for(const k in l.m)if(!l.m[k].x)s.m[k]=l.m[k];
+    if(!wr(DB+u,s)||!keep(j,au(u)))return {m:'이 브라우저가 저장을 막고 있어 로그인할 수 없습니다.'};
+    if(l)rm(DB);await sync();return {m:'',uid:u,name:name(u)}}
+  const left=(u=me)=>Object.values(load(u).m).filter(v=>v.y).length;
+  /* 로그아웃하면 이 기기에서 그 계정의 목록만 비운다. 서버의 목록은 그대로다 */
+  function logout(u=me){const a=au(u);if(a&&!a.lost)api('/auth/v1/logout?scope=local',{method:'POST'},a.t).catch(()=>{});rm(AU+u);rm(DB+u);delete errs[u];if(me===u)me=cur();tell()}
+  const st=(u=me)=>{const a=au(u);return {in:!!a,lost:!!a?.lost,email:a?.email||'',ready:!!a&&!!load(u).s,name:a?name(u):'',err:errs[u]||'',left:left(u)}};
+  const use=u=>{if(u===me)return;me=u;if(u&&n)kick(50)},pick=u=>{wr(CUR,u);use(u)};
+  function start(f){
+    fs.push(f);if(n++)return;
+    addEventListener('storage',e=>{if(!e.key||e.key.startsWith('jaturi-todo-'))tell()});
+    addEventListener('online',()=>kick(300));addEventListener('focus',()=>kick(300));
+    document.addEventListener('visibilitychange',()=>{act=Date.now();document.hidden?left()&&sync():kick(100)});
+    for(const t of ['pointerdown','keydown'])addEventListener(t,()=>{act=Date.now()},{passive:true,capture:true});
+    /* 보고 있을 때는 15초마다, 5분 넘게 손대지 않으면 2분마다 맞춘다 */
+    let i=0;setInterval(()=>{if(document.hidden||!accts().length)return;i++;if(Date.now()-act<3e5||i%8===0)sync()},15000);
+    kick(50)}
+  return {MAX,LN,norm,accts,name,named,byName,setName,cur,pick,use,list,edit,sync,login,logout,st,start,has:(id,u=me)=>!!load(u).m[id],ready:u=>st(u).ready}})();
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),WD='일월화수목금토';
+const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let ed='',held=new Set(),ht=0,un=null,tt=0,sig='',open=false;const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const full=d=>(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일';
+function dl(d){const x=new Date(d+'T00:00'),g=Math.round((x-new Date(day(0)+'T00:00'))/864e5);return (g===1?'내일, ':g===2?'모레, ':'')+(x.getFullYear()!==new Date().getFullYear()&&Math.abs(g)>180?x.getFullYear()+'년 ':'')+full(x)+(g<0?`, ${-g}일 지남`:'')}
+const far=d=>!!d&&d!==day(0)&&d!==day(1),calT=d=>far(d)?`${+d.slice(5,7)}월 ${+d.slice(8)}일`:'달력';
+/* 날짜 고르기: 자주 쓰는 셋은 단추로, 나머지는 달력으로. p는 칸의 이름(nd 새 할 일, ee 고치기) */
+const dd=(p,d)=>[['','날짜 없음'],[day(0),'오늘'],[day(1),'내일']].map(([v,x])=>`<button type="button" data-dd="${p}|${v}" aria-pressed="${d===v}">${x}</button>`).join('')+`<label class="cal ${far(d)?'on':''}"><span>${calT(d)}</span><input id="${p}" type="date" value="${d}" aria-label="다른 날짜 고르기"></label>`;
+function setD(p,d,k,b=$(p).closest('.dd')){b.innerHTML=dd(p,d);if(k)(b.querySelector('[aria-pressed=true]')||$(p)).focus()}
+function row(x){const t=day(0);
+  if(x.id===ed)return `<li class="ed"><form data-ef="${x.id}"><input id="en" maxlength="200" value="${esc(x.n)}" aria-label="할 일 고치기" autocomplete="off" enterkeyhint="done"><div class="dd" role="group" aria-label="날짜">${dd('ee',x.d)}</div><div class="ac"><button class="btn">완료</button><button type="button" class="btn q" data-del="${x.id}">삭제</button></div></form></li>`;
+  return `<li class="${x.k?'ok':''}"><button class="t" id="t${x.id}" data-ed="${x.id}" aria-label="${esc(x.n)}. 고치기"><span>${esc(x.n)}</span>${x.d&&x.d!==t&&!x.k?`<small class="${x.d<t?'r':''}">${dl(x.d)}</small>`:''}</button><button class="ck" id="k${x.id}" data-k="${x.id}" aria-pressed="${!!x.k}" aria-label="${esc(x.n)} 끝냄"></button></li>`}
+function parts(l){const t=day(0),v=l.filter(x=>!x.k||held.has(x.id)),by=(a,b)=>a.d<b.d?-1:a.d>b.d?1:0;return {a:v.filter(x=>x.d&&x.d<=t).sort(by),b:v.filter(x=>x.d>t).sort(by),c:v.filter(x=>!x.d),d:l.filter(x=>x.k&&!held.has(x.id)).reverse()}}
+const cnt=(p,k)=>k==='d'?p.d.length:p[k].filter(x=>!x.k).length;
+function draw(){
+  const l=TODO.list();if(ed&&!l.some(x=>x.id===ed))ed='';const p=parts(l),sec=(k,n,no)=>`<section id="s${k}"><div class="hd"><h2>${n}</h2><b id="n${k}">${cnt(p,k)}</b></div>${p[k].length?`<ul>${p[k].map(row).join('')}</ul>`:`<p class="no">${no}</p>`}</section>`;
+  $('view').innerHTML=sec('a','오늘','오늘 할 일이 없습니다.')+sec('b','다가오는 것','날짜를 정한 일이 여기에 모입니다.')+sec('c','언제든','날짜 없는 일이 여기에 모입니다.')
+    +`<section id="sd" class="${open?'open':''}"><button class="hd" id="fold" data-fold aria-expanded="${open||innerWidth>640}"><h2>끝낸 것</h2><span><b id="nd2">${p.d.length}</b><i class="fd"></i></span></button><div class="bd">${p.d.length?`<ul>${p.d.map(row).join('')}</ul><button class="btn q" id="clr" data-clr>끝낸 것 모두 지우기</button>`:'<p class="no">끝낸 일이 여기에 쌓입니다.</p>'}</div></section>`;
+  if($('dn').dataset.t!==day(0)){$('dn').dataset.t=day(0);setD('nd',$('nd')?.value||'',0,$('dn'))}
+  $('day').textContent=full(new Date());head(l)}
+function head(l){const n=l.filter(x=>!x.k).length;document.title=n?`할 일 (${n})`:'할 일';sig=JSON.stringify(l)+day(0);stat()}function stat(){const s=TODO.st();$('me').textContent=s.in?s.name||'계정':'로그인';
+  $('note').innerHTML=s.lost?'<div class="note"><p>로그인이 풀렸습니다. 적은 내용은 이 기기에 남아 있고, 다시 로그인하면 이어서 맞춥니다.</p><button class="btn" data-lg="again">다시 로그인</button></div>':!s.in?'<div class="note"><p>로그인하면 시간 관리 앱의 메모와 다른 기기에서도 같은 목록이 보입니다.</p><button class="btn" data-lg>로그인</button></div>':s.ready&&!s.name?'<div class="note"><p>계정 이름을 정하면 시간 관리 앱에서 이름이 같은 사용자의 메모와 이어집니다.</p><button class="btn" data-nm>이름 정하기</button></div>':'';
+  $('sync').textContent=!s.in||s.lost?'지금은 이 기기에만 저장됩니다.':s.err?s.err+' 적은 내용은 이 기기에 저장되어 있습니다.':s.left||!s.ready?'계정에 저장하고 있습니다.':'계정에 저장됨.'+(s.name?` 시간 관리 앱의 '${s.name}' 사용자 메모와 이어집니다.`:'')}
+/* 다른 창이나 서버에서 바뀌면 다시 그린다. 고치는 중에는 칸을 건드리지 않는다 */
+function came(){const c=TODO.cur();if(c!==who.c){who.c=c;TODO.use(c);ed='';held.clear();draw();return}const n=JSON.stringify(TODO.list())+day(0);if(n===sig||ed&&TODO.list().some(x=>x.id===ed))return stat();const a=document.activeElement?.id;draw();if(a&&!document.activeElement?.id)$(a)?.focus({preventScroll:true})}
+function settle(){clearTimeout(ht);ht=setTimeout(()=>{if(ed)return settle();held.clear();const a=document.activeElement?.id;draw();if(a&&!document.activeElement?.id)$(a)?.focus({preventScroll:true})},1800)}
+function put(fn){if(!TODO.edit(fn))toast('이 브라우저가 저장을 막고 있어 저장하지 못했습니다.')}
+function toast(m,u){un=u||null;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-un>되돌리기</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;un=null},7000)}
+function save(){const i=ed,n=$('en')?.value.trim(),d=$('ee')?.value||'',x=TODO.list().find(x=>x.id===i);ed='';if(x&&(n&&n!==x.n||d!==x.d))put(p=>p(i,{n:n||x.n,d}));return i}
+const show=h=>{$('dlg').innerHTML=h+'<button class="btn q" data-x>닫기</button>';if(!$('dlg').open)$('dlg').showModal()};
+function who(m){const s=TODO.st();if(!s.in)return logF();
+  show(`<h2 id="dh">계정</h2><div class="ppl">${TODO.accts().map(u=>{const a=TODO.st(u);return `<button data-ac="${u}" aria-pressed="${u===who.c}">${esc(a.name||'이름 없음')}<small>${esc(a.email)}${a.lost?', 다시 로그인 필요':''}</small></button>`}).join('')}</div><p>${m||'로그아웃하면 이 기기에서만 목록이 사라지고, 계정의 목록은 그대로 남습니다.'}</p>${m?'':'<button class="btn q" data-nm>이 계정 이름 바꾸기</button><button class="btn q" data-lg>다른 계정 로그인</button>'}<button class="btn q" data-out="${m?1:''}">${esc(s.name||s.email)} ${m?'그래도 로그아웃':'로그아웃'}</button>`)}
+function logF(mail){show(`<h2 id="dh">로그인</h2><p>Supabase에서 만든 이메일과 비밀번호를 적으세요. 가족은 각자 자기 계정으로 로그인합니다.</p><form id="lf"><label>이메일<input id="lm" type="email" required autocomplete="username" value="${esc(mail||'')}"></label><label>비밀번호<input id="lp" type="password" required autocomplete="current-password"></label><p id="le" class="warn" role="alert"></p><button class="btn" id="lb">로그인</button></form>`);$(mail?'lp':'lm').focus()}
+/* 같은 컴퓨터의 시간 관리 앱에 있는 사용자 이름을 권한다 */
+function names(){let k=[];try{k=Object.keys(localStorage).filter(x=>x.startsWith('jaturi-time-v1:')).map(x=>JSON.parse(localStorage.getItem(x))?.S?.name)}catch(e){}return [...new Set(k.map(TODO.norm))].filter(x=>x&&!TODO.accts().some(u=>TODO.name(u)===x))}
+function nameF(){const l=names();show(`<h2 id="dh">계정 이름</h2><p>시간 관리 앱의 사용자 이름과 똑같이 적으세요. 이름이 같아야 메모가 이어집니다.</p><form id="nf"><label>이름<input id="nn" maxlength="20" required autocomplete="off" value="${esc(TODO.st().name)}"></label>${l.length?`<div class="chips" aria-label="시간 관리 앱의 사용자">${l.map(x=>`<button type="button" data-pn="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}<p id="ne" class="warn" role="alert"></p><button class="btn">저장</button></form>`);$('nn').focus()}
+document.addEventListener('submit',async e=>{e.preventDefault();const i=e.target.id;
+  if(i==='add'){const n=$('ni').value.trim(),d=$('nd').value;if(!n)return $('ni').focus();if(TODO.list().length>=TODO.MAX)return toast('할 일은 '+TODO.MAX+'개까지 적을 수 있습니다. 끝낸 일을 지워 주세요.');
+    const id=uid();if(ed)save();put(p=>p(id,{n,d}));$('ni').value='';setD('nd','');draw();$('ni').focus();$('t'+id)?.scrollIntoView({block:'nearest'})}
+  else if(e.target.dataset.ef){const i=save();draw();$('t'+i)?.focus()}
+  else if(i==='lf'){const b=$('lb');b.disabled=true;b.textContent='로그인하는 중';$('le').textContent='';const r=await TODO.login($('lm').value,$('lp').value,!who.c);
+    if(r.m){if($('le')){$('le').textContent=r.m;b.disabled=false;b.textContent='로그인';$('lp').focus()}return}
+    ed='';held.clear();TODO.pick(who.c=r.uid);draw();if(TODO.ready()&&!r.name)nameF();else{$('dlg').close();toast((r.name||'계정')+' 목록을 열었습니다.')}}
+  else if(i==='nf'){const n=TODO.norm($('nn').value);if(!n)return $('nn').focus();if(TODO.accts().some(u=>u!==who.c&&TODO.name(u)===n)){$('ne').textContent='이 기기에 같은 이름의 계정이 있습니다. 다른 이름으로 정해 주세요.';return}
+    TODO.setName(who.c,n);$('dlg').close();draw();toast("계정 이름을 '"+n+"'(으)로 정했습니다.")}});
+document.addEventListener('change',e=>{if(e.target.type==='date'&&e.target.closest('.dd'))e.target.parentElement.classList.toggle('on',far(e.target.value)),e.target.previousElementSibling.textContent=calT(e.target.value),e.target.closest('.dd').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dd.split('|')[1]===e.target.value))});
+document.addEventListener('click',async e=>{if(e.target.matches('.cal input'))try{e.target.showPicker()}catch(x){}const b=e.target.closest('button');if(!b)return;const q=b.dataset;
+  if('dd' in q){const [p,d]=q.dd.split('|');setD(p,d,1)}
+  else if('fold' in q){if(innerWidth<=640){open=!open;b.parentElement.classList.toggle('open',open);b.setAttribute('aria-expanded',open)}}
+  /* 누른 것은 잠깐 제자리에서 줄만 긋고, 손을 멈추면 끝낸 것으로 옮긴다 */
+  else if(q.k){const x=TODO.list().find(x=>x.id===q.k);if(!x)return draw();const k=x.k?0:1;if(k)held.add(x.id);else held.delete(x.id);put(p=>p(x.id,{k}));if(!k&&b.closest('#sd'))return draw();b.setAttribute('aria-pressed',!!k);b.parentElement.classList.toggle('ok',!!k);
+    const l=TODO.list(),p=parts(l);for(const c of 'abc')$('n'+c).textContent=cnt(p,c);$('nd2').textContent=l.filter(x=>x.k).length;head(l);settle()}  else if(q.ed){if(ed)save();ed=q.ed;draw();const e=$('en');e?.focus();e?.setSelectionRange(e.value.length,e.value.length)}
+  else if(q.del){ed='';put(p=>p(q.del,{x:1}));draw();toast('지웠습니다.',[q.del])}
+  else if('clr' in q){held.clear();const l=TODO.list().filter(x=>x.k).map(x=>x.id);put(p=>l.forEach(i=>p(i,{x:1})));draw();toast('끝낸 일 '+l.length+'개를 지웠습니다.',l)}
+  else if('un' in q){const l=un||[];put(p=>l.forEach(i=>p(i,{x:0})));$('toast').hidden=true;un=null;draw()}
+  else if('me' in q)who();
+  else if('lg' in q)logF(q.lg?TODO.st().email:'');
+  else if('nm' in q)nameF();
+  else if(q.pn){$('nn').value=q.pn;$('nn').focus()}
+  else if(q.ac){if(ed)save();ed='';held.clear();TODO.pick(who.c=q.ac);$('dlg').close();draw()}
+  else if('x' in q)$('dlg').close();
+  else if('out' in q){if(!q.out){b.disabled=true;await TODO.sync();if(TODO.st().left)return who('아직 계정에 올리지 못한 내용이 있습니다. 지금 로그아웃하면 그 내용은 사라집니다.')}ed='';held.clear();TODO.logout();TODO.pick(who.c=TODO.cur());$('dlg').close();draw()}});
+TODO.use(who.c=TODO.cur());draw();TODO.start(came);
+</script>
+<script>if('serviceWorker' in navigator){const w=navigator.serviceWorker,had=!!w.controller;let on=0;
+const go=()=>document.getElementById('dlg').open||/INPUT/.test(document.activeElement?.tagName)?setTimeout(go,2000):location.reload();
+w.addEventListener('controllerchange',()=>{if(had&&!on){on=1;go()}});
+w.register('sw.js',{updateViaCache:'none'}).then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{})}navigator.storage?.persist?.().catch(()=>{});</script>
+</body>
+</html>
