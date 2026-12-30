@@ -177,11 +177,13 @@ const TODO=(()=>{
    서버에 이 표가 없거나 명단에 없는 계정이면 조용히 쉰다. q는 아직 서버에 못 알린 읽음과 하트 */
 const FAM=(()=>{
   const P='/rest/v1/',KEY='jaturi-fam:',off={},seen={},err={};let get=()=>'',op={},pend=null;
+  /* 편지 번호의 끝자리로 받을 곳을 나눈다: 수면 앱과 걱정고래의 유리병. 끝자리가 없으면 할 일 앱과 시간 관리 앱에 뜨는 메시지다 */
+  const TAG={sleep:'b0771e01',whale:'b0771e02'},place=x=>Object.keys(TAG).find(k=>String(x?.id).endsWith(TAG[k]))||'';
   const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const rd=u=>{try{return (u&&JSON.parse(localStorage.getItem(KEY+u)))||{}}catch(e){return {}}},wr=(u,v)=>{try{localStorage.setItem(KEY+u,JSON.stringify(v))}catch(e){}};
-  const id=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')};
+  const id=p=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;let h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');if(TAG[p])h=h.slice(0,24)+TAG[p];return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')};
   const me=(u=get())=>u?rd(u).me||null:null,fam=(r,u=get())=>(rd(u).all||[]).filter(x=>x.role===r),nm=(i,u=get())=>rd(u).all?.find(x=>x.user_id===i)?.name||'가족';
-  const list=(u=get())=>{const s=rd(u);return (s.l||[]).map(x=>({...x,...s.q?.[x.id]}))},unread=(u=get())=>list(u).filter(x=>x.to_id===u&&!x.read_at).reverse();
+  const list=(u=get())=>{const s=rd(u);return (s.l||[]).map(x=>({...x,...s.q?.[x.id]}))},unread=(u=get())=>list(u).filter(x=>x.to_id===u&&!x.read_at&&!place(x)).reverse();
   const kid=()=>me()?.role==='child';
   function tell(){try{const e=document.getElementById('fam');if(e){const h=card();if(e.dataset.h!==h){const f=e.contains(document.activeElement);e.dataset.h=h;e.innerHTML=h;if(f)e.querySelector('button')?.focus({preventScroll:true})}}const l=document.getElementById('fml');if(l)l.innerHTML=rows();op.cb?.()}catch(e){console.error(e)}}
   async function go(){
@@ -198,22 +200,22 @@ const FAM=(()=>{
     tell()}
   function mark(i,v){const u=get(),x=list(u).find(x=>x.id===i);if(!x)return tell();const z=rd(u);(z.q??={})[i]={read_at:x.read_at||new Date().toISOString(),heart:!!v};wr(u,z);tell();TODO.kick(100)}
   /* 보내기. 답을 못 받아 다시 보낼 때는 같은 번호를 써서 두 번 가지 않게 한다 */
-  async function send(tos,body){
-    const u=get(),k=u+tos.join()+body;if(pend?.k!==k)pend={k,ids:tos.map(id)};const r=tos.map((t,i)=>({id:pend.ids[i],from_id:u,to_id:t,body}));
+  async function send(tos,body,p=''){
+    const u=get(),k=u+tos.join()+p+'|'+body;if(pend?.k!==k)pend={k,ids:tos.map(()=>id(p))};const r=tos.map((t,i)=>({id:pend.ids[i],from_id:u,to_id:t,body}));
     try{await TODO.req(u,P+'cheers',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(r)})}catch(e){if(e.st!==409)return {m:e.lost?'로그인이 풀렸습니다. 다시 로그인해 주세요.':e.st===403||e.st===401?'서버가 받지 않았습니다. 가족 명단을 확인해 주세요.':TODO.why(e)}}
     pend=null;const z=rd(u),at=new Date().toISOString();z.l=[...r.map(x=>({...x,made_at:at,read_at:null,heart:false})),...(z.l||[])];wr(u,z);tell();TODO.kick(400);return {m:'',ids:r.map(x=>x.id)}}
   async function del(ids){const u=get();try{await TODO.req(u,P+'cheers?id=in.('+ids.join()+')',{method:'DELETE'})}catch(e){return e.lost?'로그인이 풀렸습니다. 다시 로그인해 주세요.':TODO.why(e)}const z=rd(u);z.l=(z.l||[]).filter(x=>!ids.includes(x.id));wr(u,z);tell();return ''}
   const when=t=>{const d=new Date(t),g=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5);return (g===0?'오늘':g===1?'어제':(d.getMonth()+1)+'월 '+d.getDate()+'일')+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
   const HT='<svg class="fmt" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C5 15.500 2.500 12 2.500 8.500a4.700 4.700 0 0 1 9.500-1.500 4.700 4.700 0 0 1 9.500 1.500c0 3.500-2.500 7-9.500 12Z" fill="#ff6f9c" stroke="#43302b" stroke-width="2" stroke-linejoin="round"/></svg>';
   function card(){const l=kid()?unread():[],x=l[0];return x?`<div class="fmc"><p class="fmh"><b>${E(nm(x.from_id))}의 메시지</b> <small>${when(x.made_at)}${l.length>1?`, 새 메시지 ${l.length}개`:''}</small></p><p class="fmb">${E(x.body)}</p><div class="fma"><button class="btn" data-fam="heart|${x.id}">${HT}하트 보내기</button><button class="btn q" data-fam="ok|${x.id}">확인</button></div></div>`:''}
-  const rows=()=>list().filter(x=>x.to_id===get()).map(x=>`<li><p class="fmb">${E(x.body)}</p><small>${E(nm(x.from_id))}, ${when(x.made_at)}</small><button class="btn q" data-fam="${x.heart?'no':'heart'}|${x.id}" aria-pressed="${!!x.heart}">${x.heart?HT+'보냄':'하트'}</button></li>`).join('')||'<li class="fm0">아직 받은 메시지가 없습니다.</li>';
+  const rows=()=>list().filter(x=>x.to_id===get()&&!place(x)).map(x=>`<li><p class="fmb">${E(x.body)}</p><small>${E(nm(x.from_id))}, ${when(x.made_at)}</small><button class="btn q" data-fam="${x.heart?'no':'heart'}|${x.id}" aria-pressed="${!!x.heart}">${x.heart?HT+'보냄':'하트'}</button></li>`).join('')||'<li class="fm0">아직 받은 메시지가 없습니다.</li>';
   const hist=()=>{const p=fam('parent').map(x=>x.name).join(', ')||'부모님';return `<h2 id="dh">받은 메시지</h2><p>${E(p)}에게는 오늘 끝낸 공부 개수와 나무 레벨, 메시지를 읽었는지만 보입니다. 일기, 메모, 계획 내용은 보이지 않습니다.</p><ul class="fml" id="fml">${rows()}</ul>`};
   const btn=()=>kid()?'<button class="btn q" id="fmy" data-fmh>받은 메시지</button>':'';
   document.addEventListener('click',e=>{const b=e.target.closest?.('[data-fam],[data-fmh]');if(!b)return;if('fmh' in b.dataset)return op.open?.(hist());const [k,i]=b.dataset.fam.split('|'),was=!!b.closest('#fam');mark(i,k==='heart');if(was&&!unread().length)op.say?.((k==='heart'?'하트를 보냈습니다. ':'')+'받은 메시지는 '+op.at+'에서 다시 볼 수 있습니다.')});
   /* o: {get 보고 있는 계정, cb 바뀌면 부를 것, pg 진도, open 창 열기, say 알림, at 지난 메시지가 있는 곳} */
   function start(o){op=o;get=o.get;try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY)&&!TODO.accts().includes(k.slice(KEY.length)))localStorage.removeItem(k)}catch(e){}
     addEventListener('storage',e=>{if(e.key?.startsWith(KEY))tell()});TODO.hook({go,dirty:()=>Object.keys(rd(get()).q||{}).length>0});tell()}
-  return {start,tell,go,me,fam,nm,list,unread,send,del,mark,when,btn,HT,prog:(i,u=get())=>rd(u).p?.find(x=>x.user_id===i),err:(u=get())=>err[u]||'',retry:()=>{const u=get();off[u]=seen[u]=0;return TODO.sync()},forget:u=>{try{localStorage.removeItem(KEY+u)}catch(e){}}}})();
+  return {start,place,tell,go,me,fam,nm,list,unread,send,del,mark,when,btn,HT,prog:(i,u=get())=>rd(u).p?.find(x=>x.user_id===i),err:(u=get())=>err[u]||'',retry:()=>{const u=get();off[u]=seen[u]=0;return TODO.sync()},forget:u=>{try{localStorage.removeItem(KEY+u)}catch(e){}}}})();
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),WD='일월화수목금토';
 const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let ed='',held=new Set(),ht=0,un=null,tt=0,sig='',open=false;const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
