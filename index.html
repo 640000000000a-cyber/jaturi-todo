@@ -49,6 +49,8 @@ ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}li{display:gri
 li.ed{display:block;padding:14px;border:2.5px solid #43302b;border-radius:22px}.ed form{display:grid;gap:10px}.ed .ac{display:flex;gap:8px}.ed .ac .btn:first-child{flex:1}
 @media(min-width:641px){#sd ul{max-height:max(240px,calc(100dvh - 500px));overflow:auto;border-radius:20px;scrollbar-width:thin;scrollbar-color:#7fc79b transparent}}
 .no{margin-top:12px}#clr{margin-top:12px}.fd{display:none}
+.rp{flex-basis:100%;display:grid;max-width:350px;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}.dd .rp button{padding:0}.dt{display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:8px;font-size:16px}.dt i{width:20px;height:20px;background:var(--fw) center/contain no-repeat}.dt span{margin-inline-start:5px}.mv{margin-top:10px}
+.st{display:inline-block;width:19px;height:19px;margin-inline-end:6px;vertical-align:-3px}
 #stb{min-height:44px}#stb span{display:flex;gap:10px;align-items:center}#stb i{width:10px;height:10px;border:solid #43302b;border-width:0 3px 3px 0;border-radius:2px;transform:rotate(-45deg)}
 footer{color:var(--mute);font-size:15px;padding-block:10px max(14px,env(safe-area-inset-bottom))}.warn{color:var(--red)}
 #toast{position:fixed;inset:auto 16px max(18px,env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:#43302b;color:#fff;border-radius:26px;padding:6px 10px 6px 20px;display:flex;gap:12px;align-items:center;min-height:52px;z-index:5;box-shadow:0 0 0 2px #fff}#toast[hidden]{display:none}#toast button{min-height:40px;padding:0 12px;text-decoration:underline;white-space:nowrap}
@@ -223,23 +225,49 @@ const full=d=>(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일'
 function dl(d){const x=new Date(d+'T00:00'),g=Math.round((x-new Date(day(0)+'T00:00'))/864e5);return (g===1?'내일, ':g===2?'모레, ':'')+(x.getFullYear()!==new Date().getFullYear()&&Math.abs(g)>180?x.getFullYear()+'년 ':'')+full(x)+(g<0?`, ${-g}일 지남`:'')}
 const far=d=>!!d&&d!==day(0)&&d!==day(1),calT=d=>far(d)?`${+d.slice(5,7)}월 ${+d.slice(8)}일`:'달력';
 /* 날짜 고르기: 자주 쓰는 셋은 단추로, 나머지는 달력으로. p는 칸의 이름(nd 새 할 일, ee 고치기) */
-const dd=(p,d)=>[['','날짜 없음'],[day(0),'오늘'],[day(1),'내일']].map(([v,x])=>`<button type="button" data-dd="${p}|${v}" aria-pressed="${d===v}">${x}</button>`).join('')+`<label class="cal ${far(d)?'on':''}"><span>${calT(d)}</span><input id="${p}" type="date" value="${d}" aria-label="다른 날짜 고르기"></label>`;
-function setD(p,d,k,b=$(p).closest('.dd')){b.innerHTML=dd(p,d);if(k)(b.querySelector('[aria-pressed=true]')||$(p)).focus()}
+const dd=(p,d,r=0,op=0)=>[['','날짜 없음'],[day(0),'오늘'],[day(1),'내일']].map(([v,x])=>`<button type="button" data-dd="${p}|${v}" aria-pressed="${d===v}">${x}</button>`).join('')+`<label class="cal ${far(d)?'on':''}"><span>${calT(d)}</span><input id="${p}" type="date" value="${d}" aria-label="다른 날짜 고르기"></label>`+(r<0?'':`<button type="button" data-rt="${p}" aria-expanded="${!!(op||r)}" >${r?'반복 끄기':'반복'}</button>`+(op||r?[[127,'매일'],[62,'평일']].map(([v,x])=>`<button type="button" data-rq="${p}|${v}" aria-pressed="${r===v}">${x}</button>`).join('')+`<div class="rp" role="group" aria-label="반복할 요일">${[1,2,3,4,5,6,0].map(i=>`<button type="button" data-rw="${p}|${i}" aria-pressed="${!!(r>>i&1)}" aria-label="${WD[i]}요일마다">${WD[i]}</button>`).join('')}</div>`:''));
+function setD(p,d,k,b=$(p).closest('.dd'),r=+b.dataset.r||0,op=0){b.dataset.r=r;b.innerHTML=dd(p,d,r,op);if(k)(b.querySelector('[aria-pressed=true]')||$(p)).focus()}
+/* ---------- 반복 ----------
+   서버와 시간 관리 앱은 정해진 칸만 남기므로, 반복하는 요일과 차례는 id 끝에 적는다: <앞부분>-r<요일 합>-<차례>. 일요일이 1, 토요일이 64다.
+   끝내면 차례가 하나 큰 다음 것을 만든다. id가 정해져 있어 두 기기가 함께 만들어도 하나로 합쳐지고, 지운 흔적이 있으면 만들지 않으므로 지우면 반복도 멈춘다 */
+const rep=id=>{const m=/^(.+)-r(\d{1,3})-(\d{1,6})$/.exec(id),r=m?+m[2]:0;return r>0&&r<128?{r,nx:`${m[1]}-r${r}-${+m[3]+1}`}:null},rT=r=>r===127?'매일':r===62?'평일':[1,2,3,4,5,6,0].filter(i=>r>>i&1).map(i=>WD[i]).join(', ');
+/* d부터(그날도 넣어) r에 드는 첫날 */
+const fit=(d,r)=>{const x=new Date(d+'T00:00');for(let i=0;i<7&&!(r>>x.getDay()&1);i++)x.setDate(x.getDate()+1);return iso(x)},after=d=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()+1);return iso(x)},nextD=(d,r)=>fit(after(d>day(0)?d:day(0)),r);
+const grow=(p,x)=>{const q=rep(x.id);p(q.nx,{n:x.n,k:0,d:nextD(x.d,q.r),x:0,...(x.o<0?{o:x.o}:{})})};
+/* 시간 관리 앱에서 끝낸 반복의 다음 것을 만든다. 서버와 맞춘 바로 뒤에만 한다. 지운 흔적이 서버에서 사라지는 90일보다 짧은 60일 안의 것만 본다 */
+function regrow(){const u=who.c,s=TODO.st(u);if(s.in&&(s.lost||s.err||!s.ready))return;const lim=day(-60),a=TODO.past(u).filter(x=>x.k&&x.f>=lim&&rep(x.id)&&!TODO.has(rep(x.id).nx,u));if(a.length)TODO.edit(p=>a.forEach(x=>grow(p,x)),u)}
+/* ---------- 적은 글에서 날짜와 반복 알아보기. 단추로 미리 골라 보여 줄 뿐, 글은 그대로 둔다 ---------- */
+function guess(n){
+  const W='[월화수목금토일]',E='(?:까지|에|마다)?(?=[\\s,.]|$)',f=x=>new RegExp('(?:^|\\s)'+x+E).exec(n),t=new Date();t.setHours(0,0,0,0);let m;
+  if(f('매일'))return {d:day(0),r:127};
+  if(m=f(`매주\\s*(${W}(?:요일)?(?:[\\s,]*${W}(?:요일)?)*)`)){let r=0;for(const c of m[1].replace(/요일/g,''))if(WD.includes(c))r|=1<<WD.indexOf(c);return {d:fit(day(0),r),r}}
+  if(m=f('(오늘|내일|모레)'))return {d:day({오늘:0,내일:1,모레:2}[m[1]])};
+  if(m=f(`(?:(이번|다음)\\s*주\\s*)?(${W})요일`)){const w=(WD.indexOf(m[2])+6)%7,c=(t.getDay()+6)%7,g=m[1]==='다음'?w-c+7:m[1]?w-c:(w-c+7)%7;return g<0?null:{d:day(g)}}
+  if(m=f('(\\d{1,2})월\\s*(\\d{1,2})일')){for(const y of [0,1]){const x=new Date(t.getFullYear()+y,m[1]-1,+m[2]);if(x.getMonth()!==m[1]-1||x.getDate()!==+m[2])continue;if(x>=t)return y&&x-t>200*864e5?null:{d:iso(x)}}}
+  return null}
+/* 새 할 일의 날짜. nb는 손으로 고른 날짜로, 이어서 적는 동안 남는다 */
+let nb='',hand=false,gs='';
+function look(){if(hand)return;const g=guess($('ni').value),k=JSON.stringify(g);if(k===gs)return;gs=k;setD('nd',g?g.d:nb,0,$('dn'),g?.r||0)}
+/* 할 일 하나 적기: 반복이면 그 요일의 첫날에 둔다 */
+const fresh=(p,n,d,r)=>{const id=uid()+(r?`-r${r}-1`:'');p(id,{n,d:r?fit(d>day(0)?d:day(0),r):d});return id};
 /* 색종이 위로 얼굴을 내민 동물들. 할 일이 없거나 끝낸 것이 있으면 웃는다 */
 const PET={a:['#ffd84d','<path d="M37 15c-8-3-7-12 0-14 0 5 5 5 7 1 3 6-1 11-7 13" fill="#ffd84d" stroke="#43302b" stroke-width="2.5" stroke-linejoin="round"/>'],b:['#6fb6ee',''],c:['#fff','<g fill="#fff" stroke="#43302b" stroke-width="2.5"><ellipse cx="25" cy="6" rx="7" ry="17" transform="rotate(-8 25 6)"/><ellipse cx="47" cy="6" rx="7" ry="17" transform="rotate(8 47 6)"/></g><g fill="#ffb3cd"><ellipse cx="25" cy="7" rx="3" ry="11" transform="rotate(-8 25 7)"/><ellipse cx="47" cy="7" rx="3" ry="11" transform="rotate(8 47 7)"/></g>'],d:['#8fdc8a','<g fill="#8fdc8a" stroke="#43302b" stroke-width="2.5"><circle cx="21" cy="17" r="9"/><circle cx="51" cy="17" r="9"/></g>'],e:['#b9a2f2','<path d="M11 34 12 8 29 19M61 34 60 8 43 19" fill="#b9a2f2" stroke="#43302b" stroke-width="2.5" stroke-linejoin="round"/>']};
 function pet(k,joy){const [c,x]=PET[k],[l,q,y]=k==='d'?[21,51,18]:[27,45,33],S='stroke="#43302b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"';
   return `<svg class="mc" id="pt${k}" viewBox="0 -14 72 70" aria-hidden="true">${x}<path d="M8 50C8 24 20 14 36 14S64 24 64 50Z" fill="${c}" ${S}/>${k==='d'?'<g fill="#8fdc8a"><circle cx="21" cy="18" r="7.700"/><circle cx="51" cy="18" r="7.700"/></g>':k==='b'?'<path d="M14 49C13 30 20 24 27 24c5 0 7 3 9 5 2-2 4-5 9-5 7 0 14 6 13 25Z" fill="#fff"/>':''}${joy?`<path d="M${l-4} ${y+1}q4-5 8 0M${q-4} ${y+1}q4-5 8 0" fill="none" ${S}/>`:`<g fill="#43302b"><circle cx="${l}" cy="${y}" r="3"/><circle cx="${q}" cy="${y}" r="3"/></g>`}<g fill="#ff9dbb"><ellipse cx="19" cy="41" rx="4.500" ry="3"/><ellipse cx="53" cy="41" rx="4.500" ry="3"/></g>${k==='a'||k==='b'?`<path d="M31 38q5-4 10 0-5 6-10 0Z" fill="#ff9f40" ${S}/>`:`<path d="M30 38q3 4 6 0 3 4 6 0" fill="none" ${S}/>`}<g fill="${c}" ${S}><ellipse cx="19" cy="50" rx="7" ry="5"/><ellipse cx="53" cy="50" rx="7" ry="5"/></g></svg>`}
 const hop=k=>{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)$('pt'+k)?.animate([{transform:'none'},{transform:'translateY(-12px) rotate(-5deg)'},{transform:'none'},{transform:'translateY(-5px) rotate(4deg)'},{transform:'none'}],{duration:620,easing:'ease-in-out'})};
+const STAR='<svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.500 2.900 6.200 6.600.8-4.900 4.600 1.300 6.700L12 17.500l-5.900 3.300 1.300-6.700L2.500 9.500l6.600-.8Z" fill="#ffd84d" stroke="#43302b" stroke-width="2" stroke-linejoin="round"/></svg>';
+/* 오늘 끝낸 만큼 꽃을 놓는다 */
+const bloom=()=>{const n=TODO.past().filter(x=>x.k&&x.f===day(0)).length;return n?'<i></i>'.repeat(Math.min(n,8))+`<span>오늘 ${n}개 끝냄</span>`:''};
 function row(x){const t=day(0);
-  if(x.id===ed)return `<li class="ed"><form data-ef="${x.id}"><input id="en" maxlength="200" value="${esc(x.n)}" aria-label="할 일 고치기" autocomplete="off" enterkeyhint="done"><div class="dd" role="group" aria-label="날짜">${dd('ee',x.d)}</div><div class="ac"><button class="btn">완료</button><button type="button" class="btn q" data-del="${x.id}">삭제</button></div></form></li>`;
-  return `<li class="${x.k?'ok':''}"><button class="t" id="t${x.id}" data-ed="${x.id}" aria-label="${esc(x.n)}. 고치기"><span>${esc(x.n)}</span>${x.d&&x.d!==t&&!x.k?`<small class="${x.d<t?'r':''}">${dl(x.d)}</small>`:''}</button><button class="ck" id="k${x.id}" data-k="${x.id}" aria-pressed="${!!x.k}" aria-label="${esc(x.n)} 끝냄"></button></li>`}
-function parts(l){const t=day(0),v=l.filter(x=>!x.k||held.has(x.id)),by=(a,b)=>a.d<b.d?-1:a.d>b.d?1:0;return {a:v.filter(x=>x.d&&x.d<=t).sort(by),b:v.filter(x=>x.d>t).sort(by),c:v.filter(x=>!x.d),d:l.filter(x=>x.k&&!held.has(x.id)).reverse()}}
+  if(x.id===ed)return `<li class="ed"><form data-ef="${x.id}"><input id="en" maxlength="200" value="${esc(x.n)}" aria-label="할 일 고치기" autocomplete="off" enterkeyhint="done"><div class="dd" role="group" aria-label="날짜와 반복" data-r="${x.k?-1:rep(x.id)?.r||0}">${dd('ee',x.d,x.k?-1:rep(x.id)?.r||0)}</div>${x.k?'':`<div class="dd"><button type="button" id="ep" data-pi aria-pressed="${x.o<0}">${STAR}먼저 하기</button>${rep(x.id)?`<button type="button" data-sk="${x.id}">이번은 건너뛰기</button>`:''}</div>`}<div class="ac"><button class="btn">완료</button><button type="button" class="btn q" data-del="${x.id}">삭제</button></div></form></li>`;
+  return `<li class="${x.k?'ok':''}"><button class="t" id="t${x.id}" data-ed="${x.id}" aria-label="${esc(x.n)}.${x.o<0&&!x.k?' 먼저 할 일.':''}${rep(x.id)&&!x.k?' '+rT(rep(x.id).r)+' 반복.':''}${x.d&&x.d!==t&&!x.k?' '+dl(x.d)+'.':''} 고치기">${x.o<0&&!x.k?STAR:''}<span>${esc(x.n)}</span>${x.d&&x.d!==t&&!x.k?`<small class="${x.d<t?'r':''}">${dl(x.d)}</small>`:''}${rep(x.id)&&!x.k?`<small>${rT(rep(x.id).r)} 반복</small>`:''}</button><button class="ck" id="k${x.id}" data-k="${x.id}" aria-pressed="${!!x.k}" aria-label="${esc(x.n)} 끝냄"></button></li>`}
+function parts(l){const t=day(0),v=l.filter(x=>!x.k||held.has(x.id)),by=(a,b)=>a.d<b.d?-1:a.d>b.d?1:0;return {a:v.filter(x=>x.d&&x.d<=t).sort((a,b)=>(b.o<0)-(a.o<0)||by(a,b)),b:v.filter(x=>x.d>t).sort(by),c:v.filter(x=>!x.d),d:l.filter(x=>x.k&&!held.has(x.id)).reverse()}}
 const cnt=(p,k)=>k==='d'?p.d.length:p[k].filter(x=>!x.k).length;
 function draw(){
-  const l=TODO.list();if(ed&&!l.some(x=>x.id===ed))ed='';const p=parts(l),sec=(k,n,no)=>`<section id="s${k}">${pet(k,!cnt(p,k))}<div class="hd"><h2>${n}</h2><b id="n${k}">${cnt(p,k)}</b></div>${p[k].length?`<ul>${p[k].map(row).join('')}</ul>`:`<p class="no">${no}</p>`}</section>`;
-  $('view').innerHTML=sec('a','오늘','오늘 할 일이 없습니다.')+sec('b','다가오는 것','날짜를 정한 일이 여기에 모입니다.')+sec('c','언제든','날짜 없는 일이 여기에 모입니다.')
+  const l=TODO.list();if(ed&&!l.some(x=>x.id===ed))ed='';const p=parts(l),bl=bloom(),late=p.a.filter(x=>!x.k&&x.d<day(0)).length,sec=(k,n,no,top='',end='')=>`<section id="s${k}">${pet(k,!cnt(p,k))}<div class="hd"><h2>${n}</h2><b id="n${k}">${cnt(p,k)}</b></div>${top}${p[k].length?`<ul>${p[k].map(row).join('')}</ul>`:`<p class="no">${no}</p>`}${end}</section>`;
+  $('view').innerHTML=sec('a','오늘',bl?'오늘 할 일을 다 했습니다.':'오늘 할 일이 없습니다.',`<p class="dt" id="dt" ${bl?'':'hidden'}>${bl}</p>`,late?`<button class="btn q mv" id="mv" data-mv>지난 일 ${late}개 오늘로 옮기기</button>`:'')+sec('b','다가오는 것','날짜를 정한 일이 여기에 모입니다.')+sec('c','언제든','날짜 없는 일이 여기에 모입니다.')
     +`<section id="sd" class="${open?'open':''}">${pet('d',p.d.length)}<button class="hd" id="fold" data-fold aria-expanded="${open||innerWidth>640}"><h2>끝낸 것</h2><span><b id="nd2">${p.d.length}</b><i class="fd"></i></span></button><div class="bd">${p.d.length?`<ul>${p.d.map(row).join('')}</ul><button class="btn q" id="clr" data-clr>끝낸 것 치우기</button>`:'<p class="no">끝낸 일이 여기에 쌓입니다.</p>'}</div></section><section id="ss">${pet('e',1)}<button class="hd" id="stb" data-st aria-haspopup="dialog"><h2>통계</h2><span><span id="stn"></span><i></i></span></button></section>`;
-  if($('dn').dataset.t!==day(0)){$('dn').dataset.t=day(0);setD('nd',$('nd')?.value||'',0,$('dn'))}
+  if($('dn').dataset.t!==day(0)){$('dn').dataset.t=day(0);if(nb<day(0))nb='';const v=$('nd')?.value||'';setD('nd',v<day(0)?'':v,0,$('dn'))}
   $('day').textContent=full(new Date());head(l)}
 /* ---------- 통계: 끝낸 것은 끝낸 날에, 남은 것은 정해 둔 날에 ---------- */
 let sv='w',so=0;const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},md=d=>(d.getMonth()+1)+'월 '+d.getDate()+'일';
@@ -263,8 +291,12 @@ function head(l){$('stn').textContent=`이번 주 ${tally('w',0).k}개 끝냄`;i
 function came(){const c=TODO.cur();if(c!==who.c){who.c=c;TODO.use(c);ed='';held.clear();draw();return}const n=JSON.stringify(TODO.list())+day(0);if(n===sig||ed&&TODO.list().some(x=>x.id===ed))return stat();const a=document.activeElement?.id;draw();if(a&&!document.activeElement?.id)$(a)?.focus({preventScroll:true})}
 function settle(){clearTimeout(ht);ht=setTimeout(()=>{if(ed)return settle();held.clear();const a=document.activeElement?.id;draw();if(a&&!document.activeElement?.id)$(a)?.focus({preventScroll:true})},1800)}
 function put(fn){if(!TODO.edit(fn))toast('이 브라우저가 저장을 막고 있어 저장하지 못했습니다.')}
-function toast(m,u){un=u||null;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-un>되돌리기</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;un=null},7000)}
-function save(){const i=ed,n=$('en')?.value.trim(),d=$('ee')?.value||'',x=TODO.list().find(x=>x.id===i);ed='';if(x&&(n&&n!==x.n||d!==x.d))put(p=>p(i,{n:n||x.n,d}));return i}
+function toast(m,u){un=u||null;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-un>되돌리기</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;un=null},u?10000:7000)}
+function save(){const i=ed,n=$('en')?.value.trim(),d=$('ee')?.value||'',r=+$('ee')?.closest('.dd').dataset.r,pi=$('ep')?.getAttribute('aria-pressed')==='true',x=TODO.list().find(x=>x.id===i);ed='';if(!x||!$('ee'))return i;
+  /* 음수 차례는 '먼저 하기'다. 목록의 맨 앞에 서고, 먼저 고른 것이 더 앞이다 */
+  const o=x.k||pi===x.o<0?x.o:pi?Date.now()-1e13:Date.now();
+  if(!x.k&&r!==(rep(i)?.r||0)){const j=uid()+(r?`-r${r}-1`:'');put(p=>{p(i,{x:2});p(j,{n:n||x.n,d:r?fit(d||day(0),r):d,o})});return j}
+  if(n&&n!==x.n||d!==x.d||o!==x.o)put(p=>p(i,{n:n||x.n,d,o}));return i}
 const show=h=>{$('dlg').innerHTML=h+'<button class="btn q" data-x>닫기</button>';if(!$('dlg').open)$('dlg').showModal()};
 function who(m){const s=TODO.st();if(!s.in)return logF();
   show(`<h2 id="dh">계정</h2><div class="ppl">${TODO.accts().map(u=>{const a=TODO.st(u);return `<button data-ac="${u}" aria-pressed="${u===who.c}">${esc(a.name||'이름 없음')}<small>${esc(a.email)}${a.lost?', 다시 로그인 필요':''}</small></button>`}).join('')}</div><p>${m||'로그아웃하면 이 기기에서만 목록이 사라지고, 계정의 목록은 그대로 남습니다.'}</p>${m?'':FAM.btn()+'<button class="btn q" data-nm>이 계정 이름 바꾸기</button><button class="btn q" data-lg>다른 계정 로그인</button>'}<button class="btn q" data-out="${m?1:''}">${esc(s.name||s.email)} ${m?'그래도 로그아웃':'로그아웃'}</button>`)}
@@ -274,23 +306,35 @@ function names(){let k=[];try{k=Object.keys(localStorage).filter(x=>x.startsWith
 function nameF(){const l=names();show(`<h2 id="dh">계정 이름</h2><p>시간 관리 앱의 사용자 이름과 똑같이 적으세요. 이름이 같아야 메모가 이어집니다.</p><form id="nf"><label>이름<input id="nn" maxlength="20" placeholder="예: 아들 또는 딸" required autocomplete="off" value="${esc(TODO.st().name)}"></label>${l.length?`<div class="chips" aria-label="시간 관리 앱의 사용자">${l.map(x=>`<button type="button" data-pn="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}<p id="ne" class="warn" role="alert"></p><button class="btn">저장</button></form>`);$('nn').focus()}
 document.addEventListener('submit',async e=>{e.preventDefault();const i=e.target.id;
   if(i==='add'){const n=$('ni').value.trim(),d=$('nd').value;if(!n)return $('ni').focus();if(TODO.list().length>=TODO.MAX)return toast('할 일은 '+TODO.MAX+'개까지 적을 수 있습니다. 끝낸 일을 지워 주세요.');
-    const id=uid();if(ed)save();put(p=>p(id,{n,d}));$('ni').value='';setD('nd','');draw();$('ni').focus();$('t'+id)?.scrollIntoView({block:'nearest'})}
+    let id;if(ed)save();if(hand)nb=d;const r=+$('dn').dataset.r||0;put(p=>{id=fresh(p,n,d,r)});$('ni').value='';hand=false;gs='';if(r)nb='';setD('nd',nb,0,$('dn'),0);draw();$('ni').focus();$('t'+id)?.scrollIntoView({block:'nearest'})}
   else if(e.target.dataset.ef){const i=save();draw();$('t'+i)?.focus()}
   else if(i==='lf'){const b=$('lb');b.disabled=true;b.textContent='로그인하는 중';$('le').textContent='';const r=await TODO.login($('lm').value,$('lp').value,!who.c);
     if(r.m){if($('le')){$('le').textContent=r.m;b.disabled=false;b.textContent='로그인';$('lp').focus()}return}
     ed='';held.clear();TODO.pick(who.c=r.uid);draw();if(TODO.ready()&&!r.name)nameF();else{$('dlg').close();toast((r.name||'계정')+' 목록을 열었습니다.')}}
   else if(i==='nf'){const n=TODO.norm($('nn').value);if(!n)return $('nn').focus();if(TODO.accts().some(u=>u!==who.c&&TODO.name(u)===n)){$('ne').textContent='이 기기에 같은 이름의 계정이 있습니다. 다른 이름으로 정해 주세요.';return}
     TODO.setName(who.c,n);$('dlg').close();draw();toast("계정 이름을 '"+n+"'(으)로 정했습니다.")}});
-document.addEventListener('change',e=>{if(e.target.type==='date'&&e.target.closest('.dd'))e.target.parentElement.classList.toggle('on',far(e.target.value)),e.target.previousElementSibling.textContent=calT(e.target.value),e.target.closest('.dd').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dd.split('|')[1]===e.target.value))});
+document.addEventListener('input',e=>{if(e.target.id==='ni')look()});
+/* 여러 줄을 붙여 넣으면 한 줄에 하나씩 적는다 */
+document.addEventListener('paste',e=>{if(e.target.id!=='ni'||e.target.value.trim())return;const l=(e.clipboardData?.getData('text')||'').split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-*•·□☐✓]|\d{1,2}[.)](?=\s))\s*/,'').trim().slice(0,200)).filter(Boolean);if(l.length<2)return;e.preventDefault();
+  if(TODO.list().length+l.length>TODO.MAX)return toast('할 일은 '+TODO.MAX+'개까지 적을 수 있습니다. 끝낸 일을 지워 주세요.');
+  if(ed)save();const d=$('nd').value,r=+$('dn').dataset.r||0,ids=[];put(p=>l.forEach(n=>{const g=hand?null:guess(n);ids.push(fresh(p,n,g?g.d:d,g?g.r||0:r))}));if(hand)nb=r?'':d;hand=false;gs='';setD('nd',nb,0,$('dn'),0);draw();toast('할 일 '+ids.length+'개를 적었습니다.',()=>put(p=>ids.forEach(i=>p(i,{x:2}))))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ed&&!e.isComposing&&!document.querySelector('dialog[open]')){const i=ed;ed='';draw();$('t'+i)?.focus()}});
+document.addEventListener('change',e=>{if(e.target.id==='nd')hand=true;if(e.target.type==='date'&&e.target.closest('.dd'))e.target.parentElement.classList.toggle('on',far(e.target.value)),e.target.previousElementSibling.textContent=calT(e.target.value),e.target.closest('.dd').querySelectorAll('[data-dd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dd.split('|')[1]===e.target.value))});
 document.addEventListener('click',async e=>{if(e.target.matches('.cal input'))try{e.target.showPicker()}catch(x){}const b=e.target.closest('button');if(!b)return;const q=b.dataset;
-  if('dd' in q){const [p,d]=q.dd.split('|');setD(p,d,1)}
+  if('dd' in q){const [p,d]=q.dd.split('|');if(p==='nd'){hand=!!d||!!$('ni').value.trim();if(!hand)nb=gs=''}setD(p,d,1)}
+  else if(q.rt){const c=b.closest('.dd'),o=b.getAttribute('aria-expanded')==='true';if(q.rt==='nd')hand=true;setD(q.rt,$(q.rt).value,0,c,0,!o);c.querySelector(o?'[data-rt]':'[data-rw]').focus()}
+  else if(q.rw){const [p,i]=q.rw.split('|'),c=b.closest('.dd'),r=(+c.dataset.r||0)^1<<i,d=$(p).value;if(p==='nd')hand=true;setD(p,r?fit(d||day(0),r):d,0,c,r,1);c.querySelector(`[data-rw="${q.rw}"]`).focus()}
+  else if(q.rq){const [p,v]=q.rq.split('|'),c=b.closest('.dd'),r=+c.dataset.r===+v?0:+v,d=$(p).value;if(p==='nd')hand=true;setD(p,r?fit(d||day(0),r):d,0,c,r,1);c.querySelector(`[data-rq="${q.rq}"]`).focus()}
+  else if('pi' in q)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+  else if(q.sk){const i=save(),x=TODO.list().find(x=>x.id===i),y=x&&rep(i);if(y){const d=nextD(x.d,y.r);put(p=>p(i,{d}));draw();$('t'+i)?.focus();toast('다음은 '+full(new Date(d+'T00:00'))+'입니다.',()=>put(p=>p(i,{d:x.d})))}else draw()}
+  else if('mv' in q){if(ed)save();const t=day(0),l=TODO.list().filter(x=>!x.k&&x.d&&x.d<t);put(p=>l.forEach(x=>p(x.id,{d:t})));draw();toast('지난 일 '+l.length+'개를 오늘로 옮겼습니다.',()=>put(p=>l.forEach(x=>p(x.id,{d:x.d}))))}
   else if('fold' in q){if(innerWidth<=640){open=!open;b.parentElement.classList.toggle('open',open);b.setAttribute('aria-expanded',open)}}
   /* 누른 것은 잠깐 제자리에서 줄만 긋고, 손을 멈추면 끝낸 것으로 옮긴다 */
-  else if(q.k){const x=TODO.list().find(x=>x.id===q.k);if(!x)return draw();const k=x.k?0:1;if(k)held.add(x.id);else held.delete(x.id);put(p=>p(x.id,{k}));if(!k&&b.closest('#sd'))return draw();b.setAttribute('aria-pressed',!!k);b.parentElement.classList.toggle('ok',!!k);if(k)hop(b.closest('section').id[1]);
-    const l=TODO.list(),p=parts(l);for(const c of 'abc')$('n'+c).textContent=cnt(p,c);$('nd2').textContent=l.filter(x=>x.k).length;head(l);settle()}  else if(q.ed){if(ed)save();ed=q.ed;draw();const e=$('en');e?.focus();e?.setSelectionRange(e.value.length,e.value.length)}
-  else if(q.del){ed='';put(p=>p(q.del,{x:2}));draw();toast('지웠습니다.',[q.del])}
+  else if(q.k){const x=TODO.list().find(x=>x.id===q.k);if(!x)return draw();const k=x.k?0:1;if(k)held.add(x.id);else held.delete(x.id);const y=rep(x.id);put(p=>{p(x.id,{k});if(y&&k&&!TODO.past().some(z=>z.id===y.nx))grow(p,x);if(y&&!k&&TODO.list().some(z=>z.id===y.nx&&!z.k))p(y.nx,{x:2})});if(!k&&b.closest('#sd'))return draw();b.setAttribute('aria-pressed',!!k);b.parentElement.classList.toggle('ok',!!k);if(k)hop(b.closest('section').id[1]);
+    const l=TODO.list(),p=parts(l);for(const c of 'abc')$('n'+c).textContent=cnt(p,c);$('nd2').textContent=l.filter(x=>x.k).length;$('dt').innerHTML=bloom();$('dt').hidden=!$('dt').innerHTML;head(l);settle()}  else if(q.ed){if(ed)save();ed=q.ed;draw();const e=$('en');e?.focus();e?.setSelectionRange(e.value.length,e.value.length)}
+  else if(q.del){const y=rep(q.del)&&TODO.list().some(x=>x.id===q.del&&!x.k);ed='';put(p=>p(q.del,{x:2}));draw();toast(y?'지웠습니다. 더 반복하지 않습니다.':'지웠습니다.',[q.del])}
   else if('clr' in q){held.clear();const l=TODO.list().filter(x=>x.k).map(x=>x.id);put(p=>l.forEach(i=>p(i,{x:1})));draw();toast('끝낸 일 '+l.length+'개를 치웠습니다. 통계에는 남아 있습니다.',l)}
-  else if('un' in q){const l=un||[];put(p=>l.forEach(i=>p(i,{x:0})));$('toast').hidden=true;un=null;draw()}
+  else if('un' in q){const l=un||[];typeof l==='function'?l():put(p=>l.forEach(i=>p(i,{x:0})));$('toast').hidden=true;un=null;draw()}
   else if('st' in q){so=0;stats();$('sts').showModal();$('stl').scrollTop=0}
   else if('sx' in q)$('sts').close();
   else if(q.sv){sv=q.sv;so=0;again();$('stl').scrollTop=0}
@@ -305,7 +349,7 @@ document.addEventListener('click',async e=>{if(e.target.matches('.cal input'))tr
   else if('out' in q){if(!q.out){b.disabled=true;await TODO.sync();if(TODO.st().left)return who('아직 계정에 올리지 못한 내용이 있습니다. 지금 로그아웃하면 그 내용은 사라집니다.')}ed='';held.clear();FAM.forget(who.c);TODO.logout();TODO.pick(who.c=TODO.cur());$('dlg').close();draw()}});
 $('tmo').href=TODO.app('time','../시간관리앱/자투리 시간 관리.html');$('tmo').onclick=()=>TODO.leave(who.c);
 const came2=()=>{const u=TODO.went();if(u&&u!==who.c){TODO.pick(who.c=u);ed='';held.clear();return true}};addEventListener('pageshow',e=>{if(e.persisted&&came2())draw()});
-came2();TODO.use(who.c=TODO.cur());draw();FAM.start({get:()=>who.c,open:show,say:toast,at:'계정 단추'});TODO.start(came);
+came2();TODO.use(who.c=TODO.cur());draw();FAM.start({get:()=>who.c,open:show,say:toast,at:'계정 단추'});TODO.hook({go:regrow,dirty:()=>false});TODO.start(came);
 </script>
 <script>if('serviceWorker' in navigator){const w=navigator.serviceWorker,had=!!w.controller;let on=0;
 const go=()=>document.querySelector('dialog[open]')||/INPUT/.test(document.activeElement?.tagName)?setTimeout(go,2000):location.reload();
