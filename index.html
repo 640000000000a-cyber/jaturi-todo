@@ -350,6 +350,9 @@ document.addEventListener('click',async e=>{if(e.target.matches('.cal input'))tr
 $('tmo').href=TODO.app('time','../시간관리앱/자투리 시간 관리.html');$('tmo').onclick=()=>TODO.leave(who.c);
 const came2=()=>{const u=TODO.went();if(u&&u!==who.c){TODO.pick(who.c=u);ed='';held.clear();return true}};addEventListener('pageshow',e=>{if(e.persisted&&came2())draw()});
 came2();TODO.use(who.c=TODO.cur());draw();FAM.start({get:()=>who.c,open:show,say:toast,at:'계정 단추'});TODO.hook({go:regrow,dirty:()=>false});TODO.start(came);
+/* 로그인하지 않은 채로 자정을 넘기면 오늘 목록과 날짜가 어제에 머물지 않게 한다 */
+let seenDay=day(0);const roll=()=>{const t=day(0);if(t===seenDay)return;seenDay=t;if(!ed)draw()};
+setInterval(roll,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)roll()});
 </script>
 <script>if('serviceWorker' in navigator){const w=navigator.serviceWorker,had=!!w.controller;let on=0;
 const go=()=>document.querySelector('dialog[open]')||/INPUT/.test(document.activeElement?.tagName)?setTimeout(go,2000):location.reload();

@@ -3,10 +3,10 @@
  "short_name": "할 일",
  "lang": "ko",
  "start_url": "./",
- "scope": "/",
+ "scope": "./",
  "display": "standalone",
- "background_color": "#ffe83b",
- "theme_color": "#ffe83b",
+ "background_color": "#ffffff",
+ "theme_color": "#ffffff",
  "icons": [
   {
    "src": "icon-192.png",
